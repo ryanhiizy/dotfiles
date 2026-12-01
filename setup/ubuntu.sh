@@ -29,9 +29,11 @@ systemctl enable --now ssh >/dev/null 2>&1 || true
 
 # Kill the heaviest runaway process before memory runs out, instead of letting the VM freeze.
 # -s 100 ignores swap, so compressed swap cannot hold the kill back while the machine thrashes.
-# Test runners and builds go first; the agents, sshd and Docker's daemon are spared.
+# SIGTERM at 10% free, SIGKILL at 5%: workers that ignored SIGTERM kept memory low for a week (2026-12-01).
+# The biggest process goes first; a --prefer list made earlyoom pick small python workers instead of the hog.
+# The agents, sshd and Docker's daemon are spared.
 cat > /etc/default/earlyoom <<'CONF'
-EARLYOOM_ARGS="-m 8 -s 100 -r 0 --prefer '(^|/)(node|python3?|pytest|vitest|playwright|chrome|chromium|oxlint|ty|esbuild|tsgo|cargo|rustc|go)$' --avoid '(^|/)(init|systemd|sshd|claude|codex|dockerd|containerd|tailscaled|earlyoom)$'"
+EARLYOOM_ARGS="-m 10,5 -s 100 -r 0 --avoid '(^|/)(init|systemd|sshd|claude|codex|dockerd|containerd|tailscaled|earlyoom)$'"
 CONF
 systemctl enable earlyoom >/dev/null 2>&1; systemctl restart earlyoom
 echo "ubuntu setup done"
