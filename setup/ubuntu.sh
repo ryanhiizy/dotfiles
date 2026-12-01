@@ -31,9 +31,10 @@ systemctl enable --now ssh >/dev/null 2>&1 || true
 # -s 100 ignores swap, so compressed swap cannot hold the kill back while the machine thrashes.
 # SIGTERM at 10% free, SIGKILL at 5%: workers that ignored SIGTERM kept memory low for a week (2026-12-01).
 # The biggest process goes first; a --prefer list made earlyoom pick small python workers instead of the hog.
-# The agents, sshd and Docker's daemon are spared.
+# The agents, sshd and Docker's daemon are spared. Claude Code's session processes are named
+# after their version (2.1.333, 2.1.330-3cc8a86), not claude, so they need their own pattern.
 cat > /etc/default/earlyoom <<'CONF'
-EARLYOOM_ARGS="-m 10,5 -s 100 -r 0 --avoid '(^|/)(init|systemd|sshd|claude|codex|dockerd|containerd|tailscaled|earlyoom)$'"
+EARLYOOM_ARGS="-m 10,5 -s 100 -r 0 --avoid '(^|/)(init|systemd|sshd|claude|[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-f]*)?|codex|dockerd|containerd|tailscaled|earlyoom)$'"
 CONF
 systemctl enable earlyoom >/dev/null 2>&1; systemctl restart earlyoom
 echo "ubuntu setup done"
