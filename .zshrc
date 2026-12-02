@@ -20,7 +20,9 @@ zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
 zstyle ':completion:*' special-dirs true
 zstyle ':completion:*' squeeze-slashes true
 
-eval "$(mise activate zsh)"
+# Only for real sessions: `zsh -ilc cmd` (how GUI apps read PATH) keeps env.sh's shims, which
+# work without mise on PATH; activate's install paths need node etc. on PATH and fail there.
+[[ -z $ZSH_EXECUTION_STRING ]] && eval "$(mise activate zsh)"
 # Ctrl-R history, Ctrl-T files, Alt-C directories. Loaded before fzf-tab so
 # fzf-tab, not fzf's own completion, owns Tab.
 source <(fzf --zsh)

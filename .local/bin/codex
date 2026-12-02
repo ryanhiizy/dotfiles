@@ -1,9 +1,0 @@
-#!/bin/sh
-# GUI apps (Cappy) look for codex at fixed paths like ~/.local/bin/codex and run it with a
-# bare PATH (/usr/bin:/bin:...), so neither mise nor its shims are reachable by name.
-# Shells reach the mise shim first, so this only serves those apps.
-for mise in /opt/homebrew/bin/mise /usr/local/bin/mise "$HOME/.local/bin/mise" "$(command -v mise 2>/dev/null)"; do
-  [ -x "$mise" ] && exec "$mise" exec -- codex "$@"
-done
-echo "codex wrapper: mise not found" >&2
-exit 127
