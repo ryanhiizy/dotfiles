@@ -1,0 +1,5 @@
+#!/bin/sh
+# The canvas CLI runs from its repo with Bun. WSL only: the server reads WSL paths.
+cli="$HOME/projects/canvas/bin/canvas.ts"
+[ -f "$cli" ] || { echo "canvas: clone github.com/ryanhiizy/canvas to ~/projects/canvas" >&2; exit 127; }
+exec bun "$cli" "$@"
