@@ -5,7 +5,7 @@
 # reaper cannot see pins; subagent worktrees named agent-* REAPER_AGENT_IDLE_DAYS, default 1, since
 # a subagent is done within hours and leaves hundreds behind), no Claude session transcript touched in that time, no uncommitted or untracked files, HEAD
 # on a remote branch or a pull request head (squash-merged branches are deleted from the
-# remote), and no process working inside. Removing one loses only ignored files
+# remote), no process working inside, and no lock but a dead Claude agent's. Removing one loses only ignored files
 # (dependencies, build output); every removal is logged with its HEAD and branch so a
 # returning session can recreate it:
 #   git -C <repo> worktree add <path> <head>
@@ -39,6 +39,17 @@ on_remote() { # $1 worktree: HEAD reachable from a remote branch, or equal to a 
   grep -qxF "$common	$head" "$pr_heads"
 }
 
+stale_lock() { # $1 git dir: locked by a Claude agent whose process is gone (a crash or WSL restart left it)
+  local reason pid start
+  reason=$(cat "$1/locked" 2>/dev/null) || return 1
+  [[ $reason =~ \(pid\ ([0-9]+)\ start\ ([0-9]+)\) ]] || return 1
+  pid=${BASH_REMATCH[1]} start=${BASH_REMATCH[2]}
+  local stat
+  stat=$(cat "/proc/$pid/stat" 2>/dev/null) || return 0
+  read -r -a f <<< "${stat##*) }" # fields after the command name; field 22 (start time) is index 19
+  [ "${f[19]}" != "$start" ]
+}
+
 recent_session() { # $1 worktree: a Claude transcript for this path changed since the cutoff
   local dir="$HOME/.claude/projects/$(printf '%s' "$1" | sed 's|[^A-Za-z0-9]|-|g')"
   [ -d "$dir" ] && [ -n "$(find "$dir" -maxdepth 1 -name '*.jsonl' -newermt "@$cutoff" -print -quit 2>/dev/null)" ]
@@ -60,7 +71,9 @@ for root in "${roots[@]}"; do
     recent_session "$w" && continue
     [ -z "$(git -C "$w" status --porcelain --untracked-files=all 2>/dev/null)" ] || continue
     on_remote "$w" || continue
+    if [ -f "$gitdir/locked" ]; then stale_lock "$gitdir" || continue; fi
     if [ -n "$dry" ]; then echo "would remove $w"; continue; fi
+    [ -f "$gitdir/locked" ] && git -C "$w" worktree unlock "$w"
     repo=$(dirname "$(git -C "$w" rev-parse --path-format=absolute --git-common-dir)")
     line=$(printf '%s\t%s\t%s\t%s\t%s' "$(date -Is)" "$repo" "$w" "$(git -C "$w" rev-parse HEAD)" "$(git -C "$w" branch --show-current)")
     git -C "$w" worktree remove --force "$w" && printf '%s\n' "$line" >> "$log" && removed=$((removed + 1)) && echo "removed $w"
